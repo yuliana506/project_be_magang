@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\Monument;
+use App\Models\MonumentReview;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator; 
+
+class MonumentController extends Controller
+{
+    public function index(): JsonResponse
+    {
+        $monuments = Monument::select([
+            'id', 'name', 'origin_region', 'image_url',
+            'average_rating', 'total_likes', 'latitude', 'longitude', 'history_description'
+        ])->get();
+
+        return response()->json([
+            'success' => true, 
+            'message' => 'Katalog monumen berhasil diambil',
+            'data' => $monuments,
+        ]);
+    }
+
+    public function show(Request $request, $id): JsonResponse
+    {
+        $monument = Monument::find($id);
+
+        if (!$monument) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Monumen tidak ditemukan',
+            ], 404);
+        }
+
+        $userReview = null;
+        if ($request->user()) {
+            $userReview = MonumentReview::where('user_id', $request->user()->id)
+                ->where('monument_id', $id)
+                ->first();
+        }
+
+        return response()->json([
+            'success' => true, 
+            'message' => 'Detail monumen berhasil diambil',
+            'data' => [
+                'monument' => $monument,
+                'user_review' => $userReview,
+            ],
+        ]);
+    }
+
+    public function storeFeedback(Request $request, $id): JsonResponse
+    {
+        $request->validate([
+            'rating' => 'nullable|integer|min:1|max:5',
+            'is_liked' => 'required|boolean',
+        ]);
+
+        $monument = Monument::findOrFail($id);
+        $userId = $request->user()->id;
+
+        DB::transaction(function () use ($request, $monument, $userId) {
+            MonumentReview::updateOrCreate(
+                ['user_id' => $userId, 'monument_id' => $monument->id],
+                [
+                    'rating' => $request->rating,
+                    'is_liked' => $request->is_liked,
+                ]
+            );
+
+            $avgRating = MonumentReview::where('monument_id', $monument->id)
+                ->whereNotNull('rating')
+                ->avg('rating') ?? 0.00;
+
+            $totalLikes = MonumentReview::where('monument_id', $monument->id)
+                ->where('is_liked', true)
+                ->count();
+
+            $monument->update([
+                'average_rating' => round($avgRating, 2),
+                'total_likes' => $totalLikes,
+            ]);
+        });
+
+        return response()->json([
+            'success' => true, 
+            'message' => 'Terima kasih atas ulasan dan apresiasi Anda!',
+        ]);
+    }
+
+    public function update(Request $request, $id): JsonResponse
+    {
+        $monument = Monument::find($id);
+
+        if (!$monument) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Monumen tidak ditemukan',
+            ], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'name'          => 'sometimes|required|string|max:150',
+            'description'   => 'sometimes|nullable|string',
+            'origin_region' => 'sometimes|nullable|string|max:150',
+            'latitude'      => 'sometimes|required|numeric',
+            'longitude'     => 'sometimes|required|numeric',
+            'image'         => 'sometimes|image|mimes:jpeg,png,jpg|max:2048',
+            'history_description' => 'sometimes|nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ada kesalahan validasi',
+                'data' => $validator->errors(),
+            ], 422);
+        }
+
+        $monument->fill($request->only([
+            'name', 'description', 'origin_region', 'latitude', 'longitude', 'history_description'
+        ]));
+
+        if ($request->hasFile('image')) {
+            if ($monument->image_url) {
+                $oldPath = str_replace('/storage/', '', $monument->image_url);
+                if (Storage::disk('public')->exists($oldPath)) {
+                    Storage::disk('public')->delete($oldPath); 
+                }
+            }
+
+            $path = $request->file('image')->store('monument_images', 'public');
+            $monument->image_url = '/storage/' . $path; 
+        }
+
+        $monument->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Monumen berhasil diperbarui',
+            'data' => $monument,
+        ], 200);
+    }
+
+    public function destroy($id): JsonResponse
+    {
+        $monument = Monument::find($id);
+
+        if (!$monument) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Monumen tidak ditemukan',
+            ], 404);
+        }
+
+        $hasEvents = Event::where('monument_id', $id)->exists();
+        if ($hasEvents) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Monumen tidak bisa dihapus karena masih memiliki event terkait. Hapus atau pindahkan event tersebut terlebih dahulu.',
+            ], 409);
+        }
+
+        MonumentReview::where('monument_id', $id)->delete();
+
+        if ($monument->image_url) {
+            $path = str_replace('/storage/', '', $monument->image_url);
+            if (Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
+
+        $monument->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Monumen berhasil dihapus',
+        ], 200);
+    }
+}
