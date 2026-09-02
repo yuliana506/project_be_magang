@@ -30,6 +30,7 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/monuments/{id}/feedback', [MonumentController::class, 'storeFeedback']);
+        Route::post('/monuments', [MonumentController::class, 'store']);
         Route::post('/events', [EventController::class, 'store']);
         Route::post('/events/{id}', [EventController::class, 'update']);
         Route::delete('/events/{id}', [EventController::class, 'destroy']);

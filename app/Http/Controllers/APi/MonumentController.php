@@ -94,6 +94,50 @@ class MonumentController extends Controller
             'message' => 'Terima kasih atas ulasan dan apresiasi Anda!',
         ]);
     }
+    // fungsi untuk menyimpan monument
+    public function store(Request $request): JsonResponse
+    {
+
+       
+
+        $validator = Validator::make($request->all(), [
+            'name'          => 'required|required|string|max:150',
+            'origin_region' => 'required|nullable|string|max:150',
+            'latitude'      => 'required|required|numeric',
+            'longitude'     => 'required|required|numeric',
+            'image_url'        => 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'history_description' => 'required|nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ada kesalahan validasi',
+                'data' => $validator->errors(),
+            ], 422);
+        }
+
+            $path = $request->file('image_url')->store('monument_images', 'public');
+
+            $monument = Monument::create([
+            'name'          => $request->name,
+            'origin_region' => $request->origin_region,
+            'latitude'      => $request->latitude,
+            'longitude'     => $request->longitude,
+            'image_url'        => '/storage/' . $path,
+            'history_description' => $request->history_description,
+            ]);
+            
+        return response()->json([
+            'success' => true,
+            'message' => 'data berhasil ditambahkan',
+            'data' => $monument,
+        ], 201);
+        }
+
+
+        
+    
 
     public function update(Request $request, $id): JsonResponse
     {
@@ -108,11 +152,10 @@ class MonumentController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name'          => 'sometimes|required|string|max:150',
-            'description'   => 'sometimes|nullable|string',
             'origin_region' => 'sometimes|nullable|string|max:150',
             'latitude'      => 'sometimes|required|numeric',
             'longitude'     => 'sometimes|required|numeric',
-            'image'         => 'sometimes|image|mimes:jpeg,png,jpg|max:2048',
+            'image_url'        => 'sometimes|image|mimes:jpeg,png,jpg|max:2048',
             'history_description' => 'sometimes|nullable|string',
         ]);
 
@@ -128,7 +171,7 @@ class MonumentController extends Controller
             'name', 'description', 'origin_region', 'latitude', 'longitude', 'history_description'
         ]));
 
-        if ($request->hasFile('image')) {
+        if ($request->hasFile('image_url')) {
             if ($monument->image_url) {
                 $oldPath = str_replace('/storage/', '', $monument->image_url);
                 if (Storage::disk('public')->exists($oldPath)) {
@@ -136,7 +179,7 @@ class MonumentController extends Controller
                 }
             }
 
-            $path = $request->file('image')->store('monument_images', 'public');
+            $path = $request->file('image_url')->store('monument_images', 'public');
             $monument->image_url = '/storage/' . $path; 
         }
 
@@ -148,6 +191,7 @@ class MonumentController extends Controller
             'data' => $monument,
         ], 200);
     }
+    
 
     public function destroy($id): JsonResponse
     {
