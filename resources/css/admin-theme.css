@@ -1,0 +1,28 @@
+:root {
+    --admin-green: #579f2f;
+    --admin-green-dark: #478426;
+}
+
+.bg-primary {
+    background-color: var(--admin-green) !important;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--admin-green);
+    --bs-btn-border-color: var(--admin-green);
+    --bs-btn-hover-bg: var(--admin-green-dark);
+    --bs-btn-hover-border-color: var(--admin-green-dark);
+    --bs-btn-active-bg: var(--admin-green-dark);
+    --bs-btn-active-border-color: var(--admin-green-dark);
+    --bs-btn-disabled-bg: var(--admin-green);
+    --bs-btn-disabled-border-color: var(--admin-green);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--admin-green);
+    --bs-btn-border-color: var(--admin-green);
+    --bs-btn-hover-bg: var(--admin-green);
+    --bs-btn-hover-border-color: var(--admin-green);
+    --bs-btn-active-bg: var(--admin-green-dark);
+    --bs-btn-active-border-color: var(--admin-green-dark);
+}
