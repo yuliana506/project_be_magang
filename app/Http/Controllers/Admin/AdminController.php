@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use App\Models\Event;
 use App\Models\Monument;
+use App\Models\MonumentReview;
 
 class AdminController extends Controller
 {
@@ -252,4 +253,56 @@ class AdminController extends Controller
             Storage::disk('public')->delete($path);
         }
     }
+
+    public function getAdminDashboardReviews(Request $request)
+{
+    $summary = [
+        'total_reviews' => MonumentReview::count(),
+        'total_baik'    => MonumentReview::where('sentiment', 'baik')->count(),
+        'total_biasa'   => MonumentReview::where('sentiment', 'biasa')->count(),
+        'total_buruk'   => MonumentReview::where('sentiment', 'buruk')->count(),
+    ];
+
+    $sentiment = $request->input('sentiment', 'buruk');
+
+    if (!in_array($sentiment, ['baik', 'biasa', 'buruk'])) {
+        $sentiment = 'buruk';
+    }
+
+    $query = MonumentReview::with(['user:id,name', 'monument:id,name'])->where('sentiment', $sentiment);
+
+    if ($request->filled('monument_id')) {
+        $query->where('monument_id', $request->monument_id);
+    }
+
+    $reviews = $query->latest()->paginate(10)->withQueryString();
+
+    return view('admin.reviews', compact('summary', 'reviews', 'sentiment'));
+}
+
+    public function getAdminDashboardSummary(Request $request)
+{
+    // Ambil statistik global sentiment
+    $summary = [
+        'total_reviews' => MonumentReview::count(),
+        'total_baik'    => MonumentReview::where('sentiment', 'baik')->count(),
+        'total_biasa'   => MonumentReview::where('sentiment', 'biasa')->count(),
+        'total_buruk'   => MonumentReview::where('sentiment', 'buruk')->count(),
+    ];
+
+    // Ambil daftar review dengan kategori BURUK untuk ditindaklanjuti admin
+    $badReviews = MonumentReview::with([
+        'user:id,name', 'monument:id,name'])
+        ->where('sentiment', 'buruk')
+        ->latest()
+        ->get();
+
+    return response()->json([
+        'status'      => 'success',
+        'summary'     => $summary,
+        'bad_reviews' => $badReviews,
+    ]);
+}
+
+
 }

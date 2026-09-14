@@ -20,50 +20,51 @@
 </div>
 
 @once
-    @if (config('services.google_maps.key'))
-        <script>
-            window.initLocationPickers = function () {
-                document.querySelectorAll('.location-picker').forEach(function (picker) {
-                    if (picker.dataset.initialized === 'true') return;
-                    picker.dataset.initialized = 'true';
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        function initLocationPickers() {
+            document.querySelectorAll('.location-picker').forEach(function (picker) {
+            if (picker.dataset.initialized === 'true') return;
+            picker.dataset.initialized = 'true';
 
-                    var latitudeInput = picker.querySelector('[data-latitude-input]');
-                    var longitudeInput = picker.querySelector('[data-longitude-input]');
-                    var coordinateText = picker.querySelector('[data-coordinates]');
-                    var latitude = parseFloat(latitudeInput.value);
-                    var longitude = parseFloat(longitudeInput.value);
-                    var initialPosition = Number.isFinite(latitude) && Number.isFinite(longitude)
-                        ? { lat: latitude, lng: longitude }
-                        : { lat: -6.200000, lng: 106.816666 };
+            var latitudeInput = picker.querySelector('[data-latitude-input]');
+            var longitudeInput = picker.querySelector('[data-longitude-input]');
+            var coordinateText = picker.querySelector('[data-coordinates]');
+            var latitude = parseFloat(latitudeInput.value);
+            var longitude = parseFloat(longitudeInput.value);
+            var hasLocation = Number.isFinite(latitude) && Number.isFinite(longitude);
+            var initialPosition = hasLocation ? [latitude, longitude] : [-6.200000, 106.816666];
+            var map = L.map(picker.querySelector('[data-map]')).setView(initialPosition, hasLocation ? 15 : 11);
+            var marker = null;
 
-                    var map = new google.maps.Map(picker.querySelector('[data-map]'), {
-                        center: initialPosition,
-                        zoom: Number.isFinite(latitude) && Number.isFinite(longitude) ? 15 : 11,
-                        mapTypeControl: false,
-                        streetViewControl: false,
-                    });
-                    var marker = new google.maps.Marker({
-                        map: map,
-                        position: Number.isFinite(latitude) && Number.isFinite(longitude) ? initialPosition : null,
-                        draggable: true,
-                    });
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
 
-                    function setLocation(location) {
-                        marker.setPosition(location);
-                        latitudeInput.value = location.lat().toFixed(6);
-                        longitudeInput.value = location.lng().toFixed(6);
-                        coordinateText.textContent = 'Koordinat terpilih: ' + latitudeInput.value + ', ' + longitudeInput.value;
-                    }
+            function setLocation(location) {
+                if (marker) {
+                    marker.setLatLng(location);
+                } else {
+                    marker = L.marker(location, { draggable: true }).addTo(map);
+                    marker.on('dragend', function () { setLocation(marker.getLatLng()); });
+                }
 
-                    map.addListener('click', function (event) { setLocation(event.latLng); });
-                    marker.addListener('dragend', function (event) { setLocation(event.latLng); });
-                });
-            };
-        </script>
-        <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ urlencode(config('services.google_maps.key')) }}&callback=initLocationPickers"></script>
-    @else
-        <div class="alert alert-warning mt-2 mb-0" role="alert">
-            Peta belum dapat dimuat. Tambahkan <code>GOOGLE_MAPS_API_KEY</code> pada file <code>.env</code> dan aktifkan Maps JavaScript API.
-        </div>
-    @endif
+                latitudeInput.value = location.lat.toFixed(6);
+                longitudeInput.value = location.lng.toFixed(6);
+                coordinateText.textContent = 'Koordinat terpilih: ' + latitudeInput.value + ', ' + longitudeInput.value;
+            }
+
+            if (hasLocation) setLocation({ lat: latitude, lng: longitude });
+            map.on('click', function (event) { setLocation(event.latlng); });
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initLocationPickers);
+        } else {
+            initLocationPickers();
+        }
+    </script>
 @endonce

@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('monument_id')->constrained('monuments')->onDelete('cascade');
             $table->unsignedTinyInteger('rating')->nullable();
             $table->boolean('is_liked')->default(false);
+            $table->string('comment');
             $table->timestamps();
 
             $table->unique(['user_id', 'monument_id']);

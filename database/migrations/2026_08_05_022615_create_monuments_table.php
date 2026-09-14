@@ -21,6 +21,7 @@ return new class extends Migration
             $table->decimal('longitude',11, 8);
             $table->decimal('average_rating',3, 2)->default(0.00);
             $table->unsignedInteger('total_likes')->default(0);
+            $table->string('comment');
             $table->timestamps();
         });
     }

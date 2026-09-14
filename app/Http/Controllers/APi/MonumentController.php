@@ -18,7 +18,7 @@ class MonumentController extends Controller
     {
         $monuments = Monument::select([
             'id', 'name', 'origin_region', 'image_url',
-            'average_rating', 'total_likes', 'latitude', 'longitude', 'history_description'
+            'average_rating', 'total_likes', 'latitude', 'longitude', 'history_description', 'total_comment'
         ])->get();
 
         return response()->json([
@@ -61,17 +61,30 @@ class MonumentController extends Controller
         $request->validate([
             'rating' => 'nullable|integer|min:1|max:5',
             'is_liked' => 'required|boolean',
+            'comment' => 'required|string|max:150'
         ]);
+
+        $rating = $request->rating;
+        if ($rating >= 4) {
+            $sentiment = 'baik';
+        } elseif ($rating == 3) {
+            $sentiment = 'biasa';
+        }else {
+            $sentiment = 'buruk';
+        }
+        
 
         $monument = Monument::findOrFail($id);
         $userId = $request->user()->id;
 
-        DB::transaction(function () use ($request, $monument, $userId) {
+        DB::transaction(function () use ($request, $monument, $userId, $sentiment) {
             MonumentReview::updateOrCreate(
                 ['user_id' => $userId, 'monument_id' => $monument->id],
                 [
                     'rating' => $request->rating,
                     'is_liked' => $request->is_liked,
+                    'comment' => $request->comment,
+                    'sentiment' => $sentiment
                 ]
             );
 
@@ -83,9 +96,15 @@ class MonumentController extends Controller
                 ->where('is_liked', true)
                 ->count();
 
+            $totalCommented = MonumentReview::where('monument_id', $monument->id)
+                ->whereNotNull('comment')
+                ->where('comment', '!=', '')
+                ->count();
+
             $monument->update([
                 'average_rating' => round($avgRating, 2),
                 'total_likes' => $totalLikes,
+                'total_comment'=> $totalCommented
             ]);
         });
 
@@ -227,5 +246,39 @@ class MonumentController extends Controller
             'success' => true,
             'message' => 'Monumen berhasil dihapus',
         ], 200);
+    }
+
+    public function getAdmindashboardReview(Request $request) : jsonResponse {
+        $summary= [
+            'total_reviews' => MonumentReview::count(),
+            'total_baik' => MonumentReview::where('sentiment', 'baik')->count(),
+            'total_biasa' => MonumentReview::where('sentiment', 'biasa')->count(),
+            'total_buruk' => MonumentReview::where('sentiment', 'buruk')->count(),
+        ];
+
+            $query = MonumentReview::with([
+                'user:id, name, email',
+                'monument:id, name, origin_region'
+            ]);
+
+            if ($request->has('sentiment') && in_array($request->sentiment, ['baik', 'biasa', 'buruk'])) {
+                $query->where('sentiment', $request->sentiment);
+            }
+
+            if ($request->has('monument_id')) {
+                $query->where('monument_id', $request->monument_id);
+                # code...
+            }
+
+            $reviews = $query->latest()->get();
+
+            return response()->json([
+                'success'=> true, 
+                'message' => 'Data ulasan admin berhasil di ambil',
+                'summary'=>$summary,
+                'data'=> $reviews,
+            ]);
+
+        
     }
 }

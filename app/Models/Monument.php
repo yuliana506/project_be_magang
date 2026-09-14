@@ -18,6 +18,7 @@ class Monument extends Model
         'longitude',
         'average_rating',
         'total_likes',
+        'total_comment'
     ];
 
     protected $casts = [
@@ -25,6 +26,8 @@ class Monument extends Model
         'longitude' => 'float',
         'average_rating' => 'float',
         'total_likes' => 'integer',
+        'total_comment' => 'integer'
+
     ];
 
     public function reviews() {

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Monument;
+use App\Models\MonumentReview;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +16,10 @@ class ProfileController extends Controller
     public function show(Request $request )
     {
         $user = $request->user();
+
+        $totalMonuments = Monument::count();
+        $visitedMonuments = MonumentReview::where('user_id', $user->id)->count();
+
         return response()->json([
             'success' => true,
             'message' => 'Data profile berhasil diambil',
@@ -26,6 +32,11 @@ class ProfileController extends Controller
                 'email'     => $user->email,
                 'phone_number'=> $user->phone_number,
                 'photo_url' => $user->photo ? url($user->photo) : null,
+                'monument_journey' => [
+                    'visited' => $visitedMonuments,
+                    'total' => $totalMonuments,
+                    'is_completed' => $totalMonuments > 0 && $visitedMonuments >= $totalMonuments
+                ]
             ],
         ], 200);
     }
